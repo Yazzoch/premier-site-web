@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XPODIUM Admin — Order Management</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#080808;--bg2:#111111;--bg3:#1a1a1a;--bg4:#222222;
+  --border:#252525;--border2:#333333;
+  --fire:#FF6B00;--fire2:#FF8C42;--gold:#C9A84C;
+  --text:#fff;--muted:#888;--dim:#444;
+  --green:#4ade80;--red:#f87171;--yellow:#fbbf24;
+  --font-hero:'Bebas Neue',sans-serif;
+  --font-head:'Barlow Condensed',sans-serif;
+  --font-body:'Inter',sans-serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);min-height:100vh}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-thumb{background:var(--fire)}
+::-webkit-scrollbar-track{background:var(--bg)}
+
+/* ── LOGIN SCREEN ── */
+#login-screen{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:32px}
+.login-logo{height:55px;object-fit:contain}
+.login-box{background:var(--bg2);border:1px solid var(--border);padding:48px 56px;width:400px;text-align:center}
+.login-title{font-family:var(--font-hero);font-size:32px;letter-spacing:3px;margin-bottom:6px}
+.login-sub{font-size:12px;color:var(--muted);letter-spacing:2px;font-family:var(--font-head);margin-bottom:32px}
+.login-input{width:100%;background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:14px 18px;font-size:14px;outline:none;margin-bottom:14px;letter-spacing:3px;font-family:var(--font-head);text-align:center;transition:border-color .3s}
+.login-input:focus{border-color:var(--fire)}
+.login-btn{width:100%;background:var(--fire);color:#fff;border:none;padding:15px;font-family:var(--font-head);font-size:13px;font-weight:700;letter-spacing:3px;cursor:pointer;transition:all .3s}
+.login-btn:hover{background:var(--fire2)}
+.login-err{color:var(--red);font-size:12px;font-family:var(--font-head);letter-spacing:1px;margin-top:12px;display:none}
+.login-err.show{display:block}
+
+/* ── MAIN LAYOUT ── */
+#app{display:none;flex-direction:column;min-height:100vh}
+#app.visible{display:flex}
+
+/* ── TOPBAR ── */
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 40px;display:flex;align-items:center;justify-content:space-between;height:64px;position:sticky;top:0;z-index:100}
+.topbar-logo{height:32px;object-fit:contain;cursor:pointer}
+.topbar-title{font-family:var(--font-head);font-size:13px;font-weight:700;letter-spacing:3px;color:var(--muted)}
+.topbar-right{display:flex;align-items:center;gap:16px}
+.topbar-badge{background:rgba(255,107,0,.15);border:1px solid rgba(255,107,0,.3);color:var(--fire);font-family:var(--font-head);font-size:11px;font-weight:700;letter-spacing:2px;padding:4px 14px}
+.logout-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:8px 18px;font-family:var(--font-head);font-size:11px;font-weight:600;letter-spacing:2px;cursor:pointer;transition:all .3s}
+.logout-btn:hover{border-color:var(--red);color:var(--red)}
+
+/* ── MAIN CONTENT ── */
+.main{padding:36px 40px;flex:1}
+
+/* ── KPI CARDS ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:36px}
+.kpi{background:var(--bg2);border:1px solid var(--border);padding:24px;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--fire)}
+.kpi-label{font-family:var(--font-head);font-size:10px;font-weight:700;letter-spacing:4px;color:var(--muted);margin-bottom:10px}
+.kpi-value{font-family:var(--font-hero);font-size:38px;letter-spacing:2px;color:var(--text);line-height:1}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:6px;font-family:var(--font-head);letter-spacing:1px}
+.kpi.fire .kpi-value{color:var(--fire)}
+.kpi.green::before{background:var(--green)}
+.kpi.green .kpi-value{color:var(--green)}
+.kpi.gold::before{background:var(--gold)}
+.kpi.gold .kpi-value{color:var(--gold)}
+
+/* ── CONTROLS BAR ── */
+.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:28px;background:var(--bg2);border:1px solid var(--border);padding:18px 24px}
+.ctrl-group{display:flex;align-items:center;gap:10px}
+.ctrl-label{font-family:var(--font-head);font-size:11px;font-weight:700;letter-spacing:3px;color:var(--muted)}
+.ctrl-select,.ctrl-input{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:9px 14px;font-family:var(--font-head);font-size:12px;font-weight:600;letter-spacing:1px;outline:none;transition:border-color .3s;cursor:pointer}
+.ctrl-select:focus,.ctrl-input:focus{border-color:var(--fire)}
+.ctrl-select option{background:var(--bg3)}
+.ctrl-spacer{flex:1}
+.export-btn{background:var(--fire);color:#fff;border:none;padding:10px 24px;font-family:var(--font-head);font-size:12px;font-weight:700;letter-spacing:2px;cursor:pointer;transition:all .3s;display:flex;align-items:center;gap:8px}
+.export-btn:hover{background:var(--fire2)}
+.export-btn.green-btn{background:#16a34a}
+.export-btn.green-btn:hover{background:#15803d}
+.clear-btn{background:transparent;color:var(--red);border:1px solid rgba(248,113,113,.3);padding:10px 18px;font-family:var(--font-head);font-size:11px;font-weight:700;letter-spacing:2px;cursor:pointer;transition:all .3s}
+.clear-btn:hover{background:rgba(248,113,113,.1)}
+
+/* ── TABLE ── */
+.table-wrap{background:var(--bg2);border:1px solid var(--border);overflow:hidden}
+.table-header{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.table-title{font-family:var(--font-hero);font-size:28px;letter-spacing:2px}
+.table-count{font-family:var(--font-head);font-size:12px;font-weight:600;letter-spacing:2px;color:var(--muted)}
+.orders-table{width:100%;border-collapse:collapse;font-size:13px}
+.orders-table th{padding:14px 20px;text-align:left;font-family:var(--font-head);font-size:10px;font-weight:700;letter-spacing:3px;color:var(--muted);border-bottom:1px solid var(--border);background:var(--bg3);white-space:nowrap}
+.orders-table td{padding:16px 20px;border-bottom:1px solid var(--border);vertical-align:middle}
+.orders-table tr:last-child td{border-bottom:none}
+.orders-table tr:hover td{background:var(--bg3)}
+.orders-table tr.week-separator td{background:rgba(255,107,0,.04);border-top:2px solid rgba(255,107,0,.2)}
+.order-id{font-family:var(--font-head);font-size:12px;font-weight:700;letter-spacing:1px;color:var(--fire)}
+.order-date{color:var(--muted);font-size:12px}
+.order-name{font-weight:600}
+.order-contact{font-size:12px;color:var(--muted)}
+.order-total{font-family:var(--font-head);font-size:16px;font-weight:700;color:var(--fire)}
+.status-badge{display:inline-block;padding:3px 12px;font-family:var(--font-head);font-size:10px;font-weight:700;letter-spacing:2px}
+.status-badge.pending{background:rgba(251,191,36,.1);color:var(--yellow);border:1px solid rgba(251,191,36,.3)}
+.status-badge.shipped{background:rgba(74,222,128,.1);color:var(--green);border:1px solid rgba(74,222,128,.3)}
+.status-badge.delivered{background:rgba(74,222,128,.15);color:var(--green);border:1px solid rgba(74,222,128,.4)}
+.status-badge.cancelled{background:rgba(248,113,113,.1);color:var(--red);border:1px solid rgba(248,113,113,.3)}
+.status-select{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:5px 10px;font-family:var(--font-head);font-size:11px;font-weight:600;letter-spacing:1px;outline:none;cursor:pointer}
+.status-select:focus{border-color:var(--fire)}
+.view-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:5px 12px;font-family:var(--font-head);font-size:10px;font-weight:700;letter-spacing:1px;cursor:pointer;transition:all .3s}
+.view-btn:hover{border-color:var(--fire);color:var(--fire)}
+.empty-table{padding:80px;text-align:center;color:var(--dim)}
+.empty-icon{font-size:48px;margin-bottom:16px;opacity:.4}
+.empty-text{font-family:var(--font-head);font-size:20px;letter-spacing:3px;color:var(--muted)}
+.week-divider{display:flex;align-items:center;gap:16px;padding:14px 20px;background:rgba(255,107,0,.04);border-top:1px solid rgba(255,107,0,.15);border-bottom:1px solid rgba(255,107,0,.08)}
+.week-label{font-family:var(--font-hero);font-size:18px;letter-spacing:3px;color:var(--fire)}
+.week-meta{font-family:var(--font-head);font-size:11px;font-weight:600;letter-spacing:2px;color:var(--muted)}
+.week-total{margin-left:auto;font-family:var(--font-head);font-size:13px;font-weight:700;color:var(--text)}
+
+/* ── DETAIL MODAL ── */
+.detail-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .3s;backdrop-filter:blur(6px)}
+.detail-overlay.open{opacity:1;pointer-events:all}
+.detail-modal{background:var(--bg2);border:1px solid var(--border);width:100%;max-width:720px;max-height:90vh;overflow-y:auto;position:relative}
+.detail-modal-head{padding:24px 28px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--bg3)}
+.detail-modal-title{font-family:var(--font-hero);font-size:28px;letter-spacing:2px}
+.detail-modal-close{background:transparent;border:1px solid var(--border);color:var(--text);width:36px;height:36px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .3s}
+.detail-modal-close:hover{border-color:var(--fire);color:var(--fire)}
+.detail-body{padding:28px}
+.detail-section{margin-bottom:28px}
+.detail-section-title{font-family:var(--font-head);font-size:11px;font-weight:700;letter-spacing:4px;color:var(--fire);margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.detail-section-title::after{content:'';flex:1;height:1px;background:rgba(255,107,0,.2)}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.detail-field{background:var(--bg3);padding:12px 16px}
+.detail-field-label{font-family:var(--font-head);font-size:10px;font-weight:700;letter-spacing:3px;color:var(--muted);margin-bottom:4px}
+.detail-field-value{font-size:14px;color:var(--text);font-weight:500}
+.detail-field.full{grid-column:span 2}
+.detail-item{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px}
+.detail-item:last-child{border-bottom:none}
+.detail-item-name{color:var(--text2)}
+.detail-item-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.detail-item-price{font-family:var(--font-head);font-size:15px;font-weight:700;color:var(--fire)}
+.detail-total-row{display:flex;justify-content:space-between;padding:14px 0;border-top:1px solid var(--border);margin-top:4px}
+.detail-total-lbl{font-family:var(--font-hero);font-size:22px;letter-spacing:2px}
+.detail-total-val{font-family:var(--font-hero);font-size:24px;color:var(--fire)}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:30px;right:30px;background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--fire);padding:16px 24px;font-family:var(--font-head);font-size:13px;font-weight:700;letter-spacing:1.5px;color:var(--text);z-index:9999;transform:translateY(20px);opacity:0;transition:all .4s;pointer-events:none}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.green{border-left-color:var(--green)}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <img src="logo-white.png" alt="Xpodium" class="login-logo">
+  <div class="login-box">
+    <div class="login-title">ADMIN PANEL</div>
+    <div class="login-sub">XPODIUM MALAYSIA · ORDER MANAGEMENT</div>
+    <input class="login-input" type="password" id="pw-input" placeholder="••••••••••••" onkeydown="if(event.key==='Enter')login()">
+    <button class="login-btn" onclick="login()">ACCESS DASHBOARD</button>
+    <div class="login-err" id="login-err">❌ Incorrect password. Try again.</div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <!-- Topbar -->
+  <div class="topbar">
+    <img src="logo-white.png" alt="Xpodium" class="topbar-logo">
+    <div class="topbar-title">ORDER MANAGEMENT DASHBOARD</div>
+    <div class="topbar-right">
+      <div class="topbar-badge" id="tb-week-label">WEEK —</div>
+      <button class="logout-btn" onclick="logout()">LOGOUT</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- KPI Cards -->
+    <div class="kpi-grid" id="kpi-grid">
+      <div class="kpi fire"><div class="kpi-label">TOTAL ORDERS</div><div class="kpi-value" id="k-total">0</div><div class="kpi-sub">All time</div></div>
+      <div class="kpi green"><div class="kpi-label">THIS WEEK</div><div class="kpi-value" id="k-week">0</div><div class="kpi-sub" id="k-week-label">orders</div></div>
+      <div class="kpi fire"><div class="kpi-label">WEEKLY REVENUE</div><div class="kpi-value" id="k-rev">RM 0</div><div class="kpi-sub">This week</div></div>
+      <div class="kpi gold"><div class="kpi-label">AVG ORDER VALUE</div><div class="kpi-value" id="k-avg">RM 0</div><div class="kpi-sub">This week</div></div>
+      <div class="kpi"><div class="kpi-label">PENDING ORDERS</div><div class="kpi-value" id="k-pending" style="color:var(--yellow)">0</div><div class="kpi-sub">Need attention</div></div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="ctrl-group">
+        <span class="ctrl-label">WEEK</span>
+        <select class="ctrl-select" id="week-filter" onchange="applyFilters()">
+          <option value="all">All Weeks</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <span class="ctrl-label">STATUS</span>
+        <select class="ctrl-select" id="status-filter" onchange="applyFilters()">
+          <option value="all">All Status</option>
+          <option value="Pending">Pending</option>
+          <option value="Shipped">Shipped</option>
+          <option value="Delivered">Delivered</option>
+          <option value="Cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <span class="ctrl-label">SEARCH</span>
+        <input class="ctrl-input" id="search-input" placeholder="Name, phone, order ID..." oninput="applyFilters()" style="width:220px">
+      </div>
+      <div class="ctrl-spacer"></div>
+      <button class="export-btn green-btn" onclick="exportJSON()">⬇ EXPORT JSON</button>
+      <button class="export-btn" onclick="exportExcel()">📊 EXPORT TO EXCEL</button>
+      <button class="clear-btn" onclick="confirmClear()">🗑 CLEAR ALL</button>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <div class="table-header">
+        <div class="table-title">ORDERS</div>
+        <div class="table-count" id="table-count">0 orders shown</div>
+      </div>
+      <div id="orders-container"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="detail-overlay" id="detail-overlay" onclick="closeDetail(event)">
+  <div class="detail-modal">
+    <div class="detail-modal-head">
+      <div class="detail-modal-title" id="detail-title">ORDER DETAILS</div>
+      <button class="detail-modal-close" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="detail-body" id="detail-body"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+const ADMIN_PASSWORD = 'xpodiumadmin2024';
+let allOrders = [];
+let filteredOrders = [];
+
+/* ── AUTH ── */
+function login() {
+  const pw = document.getElementById('pw-input').value;
+  if (pw === ADMIN_PASSWORD) {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').classList.add('visible');
+    loadOrders();
+  } else {
+    document.getElementById('login-err').classList.add('show');
+    document.getElementById('pw-input').value = '';
+    document.getElementById('pw-input').focus();
+    setTimeout(() => document.getElementById('login-err').classList.remove('show'), 3000);
+  }
+}
+function logout() {
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('pw-input').value = '';
+}
+
+/* ── LOAD ORDERS ── */
+function loadOrders() {
+  allOrders = JSON.parse(localStorage.getItem('xpodium_orders') || '[]');
+  // Sort newest first
+  allOrders.sort((a, b) => new Date(b.date) - new Date(a.date));
+  populateWeekFilter();
+  updateKPIs();
+  applyFilters();
+}
+
+function getWeekNumber(d) {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
+}
+
+function getCurrentWeekKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-W${String(getWeekNumber(now)).padStart(2, '0')}`;
+}
+
+function populateWeekFilter() {
+  const weeks = [...new Set(allOrders.map(o => o.week))].sort().reverse();
+  const sel = document.getElementById('week-filter');
+  sel.innerHTML = '<option value="all">All Weeks</option>';
+  weeks.forEach(w => {
+    const opt = document.createElement('option');
+    opt.value = w;
+    opt.textContent = w;
+    if (w === getCurrentWeekKey()) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  const cw = getCurrentWeekKey();
+  document.getElementById('tb-week-label').textContent = `CURRENT: ${cw}`;
+}
+
+function updateKPIs() {
+  const cw = getCurrentWeekKey();
+  const weekOrders = allOrders.filter(o => o.week === cw);
+  const weekRev = weekOrders.reduce((s, o) => s + o.total, 0);
+  const avgVal = weekOrders.length ? Math.round(weekRev / weekOrders.length) : 0;
+  const pending = allOrders.filter(o => o.status === 'Pending').length;
+
+  document.getElementById('k-total').textContent = allOrders.length;
+  document.getElementById('k-week').textContent = weekOrders.length;
+  document.getElementById('k-week-label').textContent = cw;
+  document.getElementById('k-rev').textContent = 'RM ' + weekRev;
+  document.getElementById('k-avg').textContent = 'RM ' + avgVal;
+  document.getElementById('k-pending').textContent = pending;
+}
+
+/* ── FILTERS ── */
+function applyFilters() {
+  const wf = document.getElementById('week-filter').value;
+  const sf = document.getElementById('status-filter').value;
+  const search = document.getElementById('search-input').value.toLowerCase();
+
+  filteredOrders = allOrders.filter(o => {
+    const matchWeek = wf === 'all' || o.week === wf;
+    const matchStatus = sf === 'all' || o.status === sf;
+    const matchSearch = !search ||
+      o.id.toLowerCase().includes(search) ||
+      o.customer.name.toLowerCase().includes(search) ||
+      o.customer.phone.toLowerCase().includes(search) ||
+      o.customer.email.toLowerCase().includes(search);
+    return matchWeek && matchStatus && matchSearch;
+  });
+  renderTable();
+}
+
+/* ── RENDER TABLE ── */
+function renderTable() {
+  const container = document.getElementById('orders-container');
+  document.getElementById('table-count').textContent = filteredOrders.length + ' order' + (filteredOrders.length !== 1 ? 's' : '') + ' shown';
+
+  if (filteredOrders.length === 0) {
+    container.innerHTML = `<div class="empty-table"><div class="empty-icon">📋</div><div class="empty-text">NO ORDERS FOUND</div><div style="color:var(--dim);margin-top:8px;font-size:13px">Orders placed on the website will appear here automatically</div></div>`;
+    return;
+  }
+
+  // Group by week
+  const byWeek = {};
+  filteredOrders.forEach(o => {
+    if (!byWeek[o.week]) byWeek[o.week] = [];
+    byWeek[o.week].push(o);
+  });
+
+  let html = '<table class="orders-table"><thead><tr><th>#ORDER ID</th><th>DATE</th><th>CUSTOMER</th><th>CONTACT</th><th>STATE</th><th>ITEMS</th><th>PAYMENT</th><th>TOTAL</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>';
+
+  const weeks = Object.keys(byWeek).sort().reverse();
+  weeks.forEach(week => {
+    const weekOrders = byWeek[week];
+    const weekTotal = weekOrders.reduce((s, o) => s + o.total, 0);
+    const [yr, wn] = week.split('-W');
+    html += `<tr><td colspan="10" style="padding:0"><div class="week-divider"><span class="week-label">📅 ${week}</span><span class="week-meta">${weekOrders.length} ORDER${weekOrders.length !== 1 ? 'S' : ''}</span><span class="week-total">WEEK REVENUE: RM ${weekTotal}</span></div></td></tr>`;
+    weekOrders.forEach(o => {
+      const items = o.items.map(i => `${i.name} x${i.qty}`).join(', ');
+      const itemsShort = items.length > 40 ? items.slice(0, 40) + '...' : items;
+      html += `<tr>
+        <td><div class="order-id">${o.id}</div></td>
+        <td><div class="order-date">${new Date(o.date).toLocaleDateString('en-MY', {day:'2-digit',month:'short',year:'numeric'})}<br>${new Date(o.date).toLocaleTimeString('en-MY', {hour:'2-digit',minute:'2-digit'})}</div></td>
+        <td><div class="order-name">${o.customer.name}</div></td>
+        <td><div class="order-contact">${o.customer.phone}<br>${o.customer.email}</div></td>
+        <td><div style="font-family:var(--font-head);font-size:12px;font-weight:600;letter-spacing:1px">${o.customer.state}</div></td>
+        <td><div style="font-size:12px;color:var(--muted);max-width:160px">${itemsShort}</div></td>
+        <td><div style="font-family:var(--font-head);font-size:11px;font-weight:600;letter-spacing:1px;color:var(--text2)">${o.payment}</div></td>
+        <td><div class="order-total">RM ${o.total}</div></td>
+        <td>
+          <select class="status-select" onchange="updateStatus('${o.id}', this.value)">
+            <option${o.status==='Pending'?' selected':''}>Pending</option>
+            <option${o.status==='Shipped'?' selected':''}>Shipped</option>
+            <option${o.status==='Delivered'?' selected':''}>Delivered</option>
+            <option${o.status==='Cancelled'?' selected':''}>Cancelled</option>
+          </select>
+        </td>
+        <td><button class="view-btn" onclick="openDetail('${o.id}')">VIEW</button></td>
+      </tr>`;
+    });
+  });
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+/* ── STATUS UPDATE ── */
+function updateStatus(orderId, newStatus) {
+  const order = allOrders.find(o => o.id === orderId);
+  if (order) {
+    order.status = newStatus;
+    localStorage.setItem('xpodium_orders', JSON.stringify(allOrders));
+    updateKPIs();
+    showToast(`Order ${orderId} → ${newStatus}`, newStatus === 'Delivered' ? 'green' : '');
+  }
+}
+
+/* ── ORDER DETAIL MODAL ── */
+function openDetail(orderId) {
+  const o = allOrders.find(x => x.id === orderId);
+  if (!o) return;
+  document.getElementById('detail-title').textContent = '#' + o.id;
+  const sub = o.subtotal, del = o.delivery, tot = o.total;
+  document.getElementById('detail-body').innerHTML = `
+  <div class="detail-section">
+    <div class="detail-section-title">CUSTOMER INFORMATION</div>
+    <div class="detail-grid">
+      <div class="detail-field"><div class="detail-field-label">FULL NAME</div><div class="detail-field-value">${o.customer.name}</div></div>
+      <div class="detail-field"><div class="detail-field-label">PHONE</div><div class="detail-field-value">${o.customer.phone}</div></div>
+      <div class="detail-field"><div class="detail-field-label">EMAIL</div><div class="detail-field-value">${o.customer.email}</div></div>
+      <div class="detail-field"><div class="detail-field-label">STATE</div><div class="detail-field-value">${o.customer.state}</div></div>
+      <div class="detail-field full"><div class="detail-field-label">DELIVERY ADDRESS</div><div class="detail-field-value">${o.customer.address}, ${o.customer.city}, ${o.customer.state} ${o.customer.postcode}</div></div>
+      ${o.customer.notes ? `<div class="detail-field full"><div class="detail-field-label">NOTES</div><div class="detail-field-value">${o.customer.notes}</div></div>` : ''}
+    </div>
+  </div>
+  <div class="detail-section">
+    <div class="detail-section-title">ORDER INFORMATION</div>
+    <div class="detail-grid">
+      <div class="detail-field"><div class="detail-field-label">ORDER DATE</div><div class="detail-field-value">${o.dateFormatted}</div></div>
+      <div class="detail-field"><div class="detail-field-label">PAYMENT METHOD</div><div class="detail-field-value">${o.payment}</div></div>
+      <div class="detail-field"><div class="detail-field-label">WEEK</div><div class="detail-field-value">${o.week}</div></div>
+      <div class="detail-field"><div class="detail-field-label">STATUS</div><div class="detail-field-value"><span class="status-badge ${o.status.toLowerCase()}">${o.status}</span></div></div>
+    </div>
+  </div>
+  <div class="detail-section">
+    <div class="detail-section-title">ORDER ITEMS</div>
+    ${o.items.map(i => `
+    <div class="detail-item">
+      <div>
+        <div class="detail-item-name">${i.name}</div>
+        <div class="detail-item-meta">${[i.color, i.size].filter(Boolean).join(' · ')} · Qty: ${i.qty}</div>
+      </div>
+      <div class="detail-item-price">RM ${i.price * i.qty}</div>
+    </div>`).join('')}
+    <div style="padding:12px 0;display:flex;justify-content:space-between;font-size:13px;color:var(--muted)"><span>Subtotal</span><span>RM ${sub}</span></div>
+    <div style="padding:12px 0;display:flex;justify-content:space-between;font-size:13px;color:var(--muted);border-bottom:1px solid var(--border)"><span>Delivery</span><span>${del === 0 ? 'FREE' : 'RM ' + del}</span></div>
+    <div class="detail-total-row"><span class="detail-total-lbl">TOTAL</span><span class="detail-total-val">RM ${tot}</span></div>
+  </div>`;
+  document.getElementById('detail-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeDetail(e) {
+  if (e && e.target !== document.getElementById('detail-overlay')) return;
+  document.getElementById('detail-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+/* ── EXPORT JSON ── */
+function exportJSON() {
+  const wf = document.getElementById('week-filter').value;
+  const data = wf === 'all' ? allOrders : allOrders.filter(o => o.week === wf);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `xpodium_orders_${wf === 'all' ? 'all' : wf}.json`;
+  a.click(); URL.revokeObjectURL(url);
+  showToast('JSON exported successfully', 'green');
+}
+
+/* ── EXPORT EXCEL ── */
+function exportExcel() {
+  const wf = document.getElementById('week-filter').value;
+  const data = wf === 'all' ? allOrders : allOrders.filter(o => o.week === wf);
+  if (data.length === 0) { showToast('No orders to export'); return; }
+
+  const wb = XLSX.utils.book_new();
+
+  /* ── Sheet 1: All Orders (flat rows) ── */
+  const rows = [];
+  data.forEach(o => {
+    o.items.forEach(item => {
+      rows.push({
+        'Order ID': o.id,
+        'Date': o.dateFormatted,
+        'Week': o.week,
+        'Status': o.status,
+        'Customer Name': o.customer.name,
+        'Phone': o.customer.phone,
+        'Email': o.customer.email,
+        'Address': o.customer.address,
+        'City': o.customer.city,
+        'State': o.customer.state,
+        'Postcode': o.customer.postcode,
+        'Notes': o.customer.notes || '',
+        'Payment Method': o.payment,
+        'Product': item.name,
+        'Category': item.cat || '',
+        'Colour': item.color || '',
+        'Size': item.size || '',
+        'Qty': item.qty,
+        'Unit Price (RM)': item.price,
+        'Line Total (RM)': item.price * item.qty,
+        'Order Subtotal (RM)': o.subtotal,
+        'Delivery (RM)': o.delivery,
+        'Order Total (RM)': o.total,
+      });
+    });
+  });
+  const ws1 = XLSX.utils.json_to_sheet(rows);
+  // Column widths
+  ws1['!cols'] = [
+    {wch:18},{wch:22},{wch:12},{wch:12},{wch:22},{wch:16},{wch:28},{wch:32},
+    {wch:16},{wch:14},{wch:10},{wch:22},{wch:20},{wch:24},{wch:14},{wch:14},
+    {wch:8},{wch:6},{wch:14},{wch:14},{wch:18},{wch:14},{wch:14}
+  ];
+  XLSX.utils.book_append_sheet(wb, ws1, 'All Orders');
+
+  /* ── Sheet 2: Order Summary (one row per order) ── */
+  const summaryRows = data.map(o => ({
+    'Order ID': o.id,
+    'Date': o.dateFormatted,
+    'Week': o.week,
+    'Status': o.status,
+    'Customer Name': o.customer.name,
+    'Phone': o.customer.phone,
+    'Email': o.customer.email,
+    'State': o.customer.state,
+    'Payment': o.payment,
+    'Items Count': o.items.reduce((s, i) => s + i.qty, 0),
+    'Products': o.items.map(i => `${i.name} x${i.qty}`).join('; '),
+    'Subtotal (RM)': o.subtotal,
+    'Delivery (RM)': o.delivery,
+    'Total (RM)': o.total,
+  }));
+  const ws2 = XLSX.utils.json_to_sheet(summaryRows);
+  ws2['!cols'] = [{wch:18},{wch:22},{wch:12},{wch:12},{wch:22},{wch:16},{wch:28},{wch:14},{wch:20},{wch:12},{wch:50},{wch:14},{wch:14},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Order Summary');
+
+  /* ── Sheet 3: Weekly Revenue ── */
+  const byWeek = {};
+  data.forEach(o => {
+    if (!byWeek[o.week]) byWeek[o.week] = { orders: 0, revenue: 0, items: 0, pending: 0, shipped: 0, delivered: 0, cancelled: 0 };
+    byWeek[o.week].orders++;
+    byWeek[o.week].revenue += o.total;
+    byWeek[o.week].items += o.items.reduce((s, i) => s + i.qty, 0);
+    byWeek[o.week][o.status.toLowerCase()] = (byWeek[o.week][o.status.toLowerCase()] || 0) + 1;
+  });
+  const weekRows = Object.entries(byWeek).sort(([a],[b])=>b.localeCompare(a)).map(([week, d]) => ({
+    'Week': week,
+    'Total Orders': d.orders,
+    'Total Items Sold': d.items,
+    'Total Revenue (RM)': d.revenue,
+    'Avg Order Value (RM)': Math.round(d.revenue / d.orders),
+    'Pending': d.pending || 0,
+    'Shipped': d.shipped || 0,
+    'Delivered': d.delivered || 0,
+    'Cancelled': d.cancelled || 0,
+  }));
+  const ws3 = XLSX.utils.json_to_sheet(weekRows);
+  ws3['!cols'] = [{wch:14},{wch:14},{wch:16},{wch:18},{wch:20},{wch:10},{wch:10},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws3, 'Weekly Revenue');
+
+  /* ── Sheet 4: Top Products ── */
+  const prodMap = {};
+  data.forEach(o => {
+    o.items.forEach(i => {
+      const key = i.name;
+      if (!prodMap[key]) prodMap[key] = { name: i.name, qty: 0, revenue: 0 };
+      prodMap[key].qty += i.qty;
+      prodMap[key].revenue += i.price * i.qty;
+    });
+  });
+  const prodRows = Object.values(prodMap).sort((a, b) => b.qty - a.qty).map(p => ({
+    'Product': p.name,
+    'Units Sold': p.qty,
+    'Revenue (RM)': p.revenue,
+    'Avg Unit Price (RM)': Math.round(p.revenue / p.qty),
+  }));
+  const ws4 = XLSX.utils.json_to_sheet(prodRows);
+  ws4['!cols'] = [{wch:28},{wch:14},{wch:16},{wch:18}];
+  XLSX.utils.book_append_sheet(wb, ws4, 'Top Products');
+
+  /* ── Sheet 5: Customers ── */
+  const custRows = data.map(o => ({
+    'Name': o.customer.name,
+    'Phone': o.customer.phone,
+    'Email': o.customer.email,
+    'State': o.customer.state,
+    'City': o.customer.city,
+    'Postcode': o.customer.postcode,
+    'Full Address': `${o.customer.address}, ${o.customer.city}, ${o.customer.state} ${o.customer.postcode}`,
+    'Order ID': o.id,
+    'Order Total (RM)': o.total,
+    'Order Date': o.dateFormatted,
+  }));
+  const ws5 = XLSX.utils.json_to_sheet(custRows);
+  ws5['!cols'] = [{wch:22},{wch:16},{wch:28},{wch:14},{wch:14},{wch:10},{wch:45},{wch:18},{wch:16},{wch:22}];
+  XLSX.utils.book_append_sheet(wb, ws5, 'Customers');
+
+  const filename = `Xpodium_Orders_${wf === 'all' ? 'All' : wf}_${new Date().toISOString().slice(0,10)}.xlsx`;
+  XLSX.writeFile(wb, filename);
+  showToast('✅ Excel exported: ' + filename, 'green');
+}
+
+/* ── CLEAR ORDERS ── */
+function confirmClear() {
+  if (confirm('⚠️ This will PERMANENTLY delete all orders from localStorage.\n\nMake sure to export to Excel first!\n\nAre you absolutely sure?')) {
+    if (confirm('FINAL CONFIRMATION: Delete all ' + allOrders.length + ' orders?')) {
+      localStorage.removeItem('xpodium_orders');
+      allOrders = []; filteredOrders = [];
+      populateWeekFilter(); updateKPIs(); applyFilters();
+      showToast('All orders cleared');
+    }
+  }
+}
+
+/* ── TOAST ── */
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (type ? ' ' + type : '') + ' show';
+  setTimeout(() => t.className = 'toast', 3000);
+}
+
+/* ── SEED DEMO DATA (for testing) ── */
+function seedDemo() {
+  if (confirm('Add 5 demo orders for testing?')) {
+    const demos = [
+      { name:'Ahmad bin Ali', phone:'+60 12-345 6789', email:'ahmad@email.com', state:'Selangor', city:'Shah Alam', addr:'No 5, Jalan Anggerik', post:'40150', payment:'FPX Online Banking', items:[{id:18,name:'Sticky Grip',cat:'grips',price:145,qty:2,color:'Black',size:''},{id:1,name:'Pro T-Shirt',cat:'apparels',price:109,qty:1,color:'Black',size:'M'}] },
+      { name:'Siti Nurul binti Hassan', phone:'+60 16-789 0123', email:'siti@email.com', state:'Kuala Lumpur', city:'Kuala Lumpur', addr:'Unit 12A, Jalan Bukit Bintang', post:'55100', payment:'Touch n Go eWallet', items:[{id:4,name:'Female Crop Top',cat:'apparels',price:109,qty:2,color:'Black',size:'S'},{id:32,name:'Jump Rope',cat:'accessories',price:148,qty:1,color:'Black',size:''}] },
+      { name:'Raj Kumar', phone:'+60 11-234 5678', email:'raj@email.com', state:'Penang', city:'Georgetown', addr:'No 22, Jalan Penang', post:'10450', payment:'Credit / Debit Card', items:[{id:21,name:'PR Belt',cat:'belts',price:138,qty:1,color:'Black/White',size:'M'},{id:22,name:'Knee Sleeves 3MM',cat:'belts',price:99,qty:1,color:'Black',size:'M'}] },
+      { name:'Fatimah binti Zakaria', phone:'+60 13-456 7890', email:'fati@email.com', state:'Johor', city:'Johor Bahru', addr:'No 8, Jalan Tebrau', post:'80250', payment:'FPX Online Banking', items:[{id:28,name:'Bag Pack 2.0',cat:'bags',price:380,qty:1,color:'Black',size:''},{id:10,name:'Hoodie',cat:'apparels',price:219,qty:1,color:'Black',size:'M'}] },
+      { name:'Muhammad Haziq', phone:'+60 17-890 1234', email:'haziq@email.com', state:'Selangor', city:'Petaling Jaya', addr:'No 3, Jalan SS2', post:'47300', payment:'Cash on Delivery', items:[{id:19,name:'Grip 3.0',cat:'grips',price:145,qty:1,color:'Black',size:''},{id:6,name:'Shorts (Xpodium Logo)',cat:'apparels',price:119,qty:1,color:'Black',size:'L'},{id:37,name:'Socks',cat:'accessories',price:29,qty:2,color:'Black',size:''}] },
+    ];
+    const existing = JSON.parse(localStorage.getItem('xpodium_orders') || '[]');
+    demos.forEach((d, idx) => {
+      const sub = d.items.reduce((s, i) => s + i.price * i.qty, 0);
+      const del = sub >= 500 ? 0 : 15;
+      const now = new Date(Date.now() - idx * 86400000 * 2);
+      const wn = getWeekNumber(now);
+      existing.push({
+        id: 'XPM-' + (100000 + existing.length + idx),
+        date: now.toISOString(),
+        dateFormatted: now.toLocaleDateString('en-MY', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}),
+        week: `${now.getFullYear()}-W${String(wn).padStart(2,'0')}`,
+        customer: { name:d.name, phone:d.phone, email:d.email, address:d.addr, city:d.city, state:d.state, postcode:d.post, notes:'' },
+        payment: d.payment, items: d.items, subtotal: sub, delivery: del, total: sub + del, status: 'Pending'
+      });
+    });
+    localStorage.setItem('xpodium_orders', JSON.stringify(existing));
+    loadOrders();
+    showToast('5 demo orders added', 'green');
+  }
+}
+</script>
+</body>
+</html>
